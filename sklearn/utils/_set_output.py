@@ -12,6 +12,7 @@ def _wrap_in_pandas_container(
     *,
     columns,
     index=None,
+    dtypes=None,
 ):
     """Create a Pandas DataFrame.
 
@@ -36,6 +37,10 @@ def _wrap_in_pandas_container(
     index : array-like, default=None
         Index for data.
 
+    dtypes : dict, default=None
+        Dictionary mapping column names to dtypes. If provided, the output
+        DataFrame will have these dtypes applied to the corresponding columns.
+
     Returns
     -------
     dataframe : DataFrame
@@ -57,9 +62,32 @@ def _wrap_in_pandas_container(
             data_to_wrap.columns = columns
         if index is not None:
             data_to_wrap.index = index
+        if dtypes is not None:
+            # Apply dtypes to the DataFrame, only for columns that exist
+            # and have a dtype specified
+            for col in data_to_wrap.columns:
+                if col in dtypes:
+                    try:
+                        data_to_wrap[col] = data_to_wrap[col].astype(dtypes[col])
+                    except (ValueError, TypeError):
+                        # If conversion fails, keep the original dtype
+                        pass
         return data_to_wrap
 
-    return pd.DataFrame(data_to_wrap, index=index, columns=columns)
+    df = pd.DataFrame(data_to_wrap, index=index, columns=columns)
+    
+    if dtypes is not None:
+        # Apply dtypes to the new DataFrame, only for columns that exist
+        # and have a dtype specified
+        for col in df.columns:
+            if col in dtypes:
+                try:
+                    df[col] = df[col].astype(dtypes[col])
+                except (ValueError, TypeError):
+                    # If conversion fails, keep the original dtype
+                    pass
+    
+    return df
 
 
 def _get_output_config(method, estimator=None):
@@ -127,10 +155,16 @@ def _wrap_data_with_container(method, data_to_wrap, original_input, estimator):
         return data_to_wrap
 
     # dense_config == "pandas"
+    # Extract dtypes from original input if it's a DataFrame
+    dtypes = None
+    if hasattr(original_input, "dtypes"):
+        dtypes = original_input.dtypes.to_dict()
+    
     return _wrap_in_pandas_container(
         data_to_wrap=data_to_wrap,
         index=getattr(original_input, "index", None),
         columns=estimator.get_feature_names_out,
+        dtypes=dtypes,
     )
 
 

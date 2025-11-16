@@ -260,3 +260,78 @@ def test_set_output_mro():
         pass
 
     assert C().transform(None) == "B"
+
+
+def test__wrap_in_pandas_container_preserve_dtypes():
+    """Check that _wrap_in_pandas_container preserves dtypes."""
+    pd = pytest.importorskip("pandas")
+    
+    # Test with numpy array input and dtypes dict
+    X = np.asarray([[1, 2, 3], [4, 5, 6]], dtype=np.float32)
+    columns = np.asarray(["a", "b", "c"], dtype=object)
+    dtypes = {"a": np.float16, "b": np.float32, "c": np.int32}
+    
+    result = _wrap_in_pandas_container(X, columns=columns, dtypes=dtypes)
+    assert result["a"].dtype == np.float16
+    assert result["b"].dtype == np.float32
+    assert result["c"].dtype == np.int32
+
+
+def test__wrap_in_pandas_container_preserve_dtypes_with_dataframe():
+    """Check that _wrap_in_pandas_container preserves dtypes with DataFrame input."""
+    pd = pytest.importorskip("pandas")
+    
+    # Test with DataFrame input and dtypes dict
+    X_df = pd.DataFrame(
+        {"a": [1, 2], "b": [3, 4], "c": [5, 6]},
+        dtype=np.float64
+    )
+    dtypes = {"a": np.float16, "b": np.float32, "c": np.int32}
+    
+    result = _wrap_in_pandas_container(X_df, columns=None, dtypes=dtypes)
+    assert result["a"].dtype == np.float16
+    assert result["b"].dtype == np.float32
+    assert result["c"].dtype == np.int32
+
+
+def test_set_output_preserve_dtypes():
+    """Check that set_output preserves dtypes from input DataFrame."""
+    pd = pytest.importorskip("pandas")
+    
+    # Create a DataFrame with mixed dtypes
+    X = pd.DataFrame({
+        "a": [1.0, 2.0, 3.0],
+        "b": [4.0, 5.0, 6.0],
+        "c": [7.0, 8.0, 9.0]
+    })
+    X = X.astype({"a": np.float16, "b": np.float32, "c": np.int32})
+    
+    est = EstimatorWithSetOutput().fit(X)
+    est.set_output(transform="pandas")
+    
+    X_trans = est.transform(X)
+    
+    # Check that dtypes are preserved
+    assert X_trans["a"].dtype == np.float16
+    assert X_trans["b"].dtype == np.float32
+    assert X_trans["c"].dtype == np.int32
+
+
+def test_set_output_preserve_categorical_dtype():
+    """Check that set_output preserves categorical dtype."""
+    pd = pytest.importorskip("pandas")
+    
+    # Create a DataFrame with categorical column
+    X = pd.DataFrame({
+        "a": [1.0, 2.0, 3.0],
+        "b": pd.Categorical(["x", "y", "z"]),
+        "c": [7.0, 8.0, 9.0]
+    })
+    
+    est = EstimatorWithSetOutput().fit(X)
+    est.set_output(transform="pandas")
+    
+    X_trans = est.transform(X)
+    
+    # Check that categorical dtype is preserved
+    assert isinstance(X_trans["b"].dtype, pd.CategoricalDtype)
