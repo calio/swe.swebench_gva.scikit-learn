@@ -359,3 +359,91 @@ def test_iforest_chunks_works2(
 ):
     test_iforest_works(contamination)
     assert mocked_get_chunk.call_count == n_predict_calls
+
+
+@pytest.mark.filterwarnings('ignore:default contamination')
+@pytest.mark.filterwarnings('ignore:behaviour="old"')
+def test_warm_start():
+    """Test warm_start parameter in IsolationForest."""
+    X = iris.data
+    
+    # Fit with warm_start=False (default)
+    clf1 = IsolationForest(n_estimators=5, random_state=0, warm_start=False)
+    clf1.fit(X)
+    
+    # Fit with warm_start=True and incremental n_estimators
+    clf2 = IsolationForest(n_estimators=5, random_state=0, warm_start=True)
+    clf2.fit(X)
+    
+    # Add more estimators
+    clf2.set_params(n_estimators=10)
+    clf2.fit(X)
+    
+    # Check that clf2 has 10 estimators
+    assert_equal(len(clf2.estimators_), 10)
+    
+    # Fit with all estimators at once
+    clf3 = IsolationForest(n_estimators=10, random_state=0, warm_start=False)
+    clf3.fit(X)
+    
+    # Check that clf3 also has 10 estimators
+    assert_equal(len(clf3.estimators_), 10)
+
+
+@pytest.mark.filterwarnings('ignore:default contamination')
+@pytest.mark.filterwarnings('ignore:behaviour="old"')
+def test_warm_start_smaller_n_estimators():
+    """Test that warm_start raises error when n_estimators is reduced."""
+    X = iris.data
+    
+    clf = IsolationForest(n_estimators=10, random_state=0, warm_start=True)
+    clf.fit(X)
+    
+    # Try to reduce n_estimators
+    clf.set_params(n_estimators=5)
+    assert_raises(ValueError, clf.fit, X)
+
+
+@pytest.mark.filterwarnings('ignore:default contamination')
+@pytest.mark.filterwarnings('ignore:behaviour="old"')
+def test_warm_start_equal_n_estimators():
+    """Test that warm_start warns when n_estimators is not increased."""
+    X = iris.data
+    
+    clf = IsolationForest(n_estimators=10, random_state=0, warm_start=True)
+    clf.fit(X)
+    
+    # Try to fit with same n_estimators
+    assert_warns_message(UserWarning,
+                         "Warm-start fitting without increasing n_estimators",
+                         clf.fit, X)
+
+
+@pytest.mark.filterwarnings('ignore:default contamination')
+@pytest.mark.filterwarnings('ignore:behaviour="old"')
+def test_warm_start_equivalence():
+    """Test that warm_start produces equivalent results to fitting all at once."""
+    X = iris.data
+    rng = check_random_state(0)
+    
+    # Fit with warm_start in two stages
+    clf1 = IsolationForest(n_estimators=5, random_state=0, warm_start=True)
+    clf1.fit(X)
+    clf1.set_params(n_estimators=10)
+    clf1.fit(X)
+    
+    # Fit all at once
+    clf2 = IsolationForest(n_estimators=10, random_state=0, warm_start=False)
+    clf2.fit(X)
+    
+    # Compare predictions
+    pred1 = clf1.predict(X)
+    pred2 = clf2.predict(X)
+    
+    assert_array_equal(pred1, pred2)
+    
+    # Compare decision functions
+    dec1 = clf1.decision_function(X)
+    dec2 = clf2.decision_function(X)
+    
+    assert_array_almost_equal(dec1, dec2)
