@@ -469,6 +469,51 @@ def test_lasso_lars_ic():
     assert_raises(ValueError, lars_broken.fit, X, y)
 
 
+def test_lassolarsic_copy_X():
+    # Test that copy_X parameter in __init__ is respected
+    # This is a regression test for:
+    # https://github.com/scikit-learn/scikit-learn/issues/12973
+    
+    X = diabetes.data.copy()
+    y = diabetes.target.copy()
+    X_original = X.copy()
+    
+    # Test 1: copy_X=False in __init__, no copy_X in fit
+    # Should use copy_X=False from __init__
+    lars_no_copy = linear_model.LassoLarsIC(criterion='aic', copy_X=False)
+    lars_no_copy.fit(X, y)
+    # X should be modified (not copied)
+    assert not np.array_equal(X, X_original), \
+        "X should be modified when copy_X=False"
+    
+    # Test 2: copy_X=True in __init__, no copy_X in fit
+    # Should use copy_X=True from __init__
+    X = X_original.copy()
+    lars_copy = linear_model.LassoLarsIC(criterion='aic', copy_X=True)
+    lars_copy.fit(X, y)
+    # X should not be modified (copied)
+    assert np.array_equal(X, X_original), \
+        "X should not be modified when copy_X=True"
+    
+    # Test 3: copy_X=False in __init__, copy_X=True in fit
+    # Should use copy_X=True from fit (explicit override)
+    X = X_original.copy()
+    lars_override = linear_model.LassoLarsIC(criterion='aic', copy_X=False)
+    lars_override.fit(X, y, copy_X=True)
+    # X should not be modified (copied)
+    assert np.array_equal(X, X_original), \
+        "X should not be modified when copy_X=True is passed to fit"
+    
+    # Test 4: copy_X=True in __init__, copy_X=False in fit
+    # Should use copy_X=False from fit (explicit override)
+    X = X_original.copy()
+    lars_override2 = linear_model.LassoLarsIC(criterion='aic', copy_X=True)
+    lars_override2.fit(X, y, copy_X=False)
+    # X should be modified (not copied)
+    assert not np.array_equal(X, X_original), \
+        "X should be modified when copy_X=False is passed to fit"
+
+
 def test_lars_path_readonly_data():
     # When using automated memory mapping on large input, the
     # fold data is in read-only mode
