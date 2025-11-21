@@ -345,7 +345,10 @@ class IsolationForest(OutlierMixin, BaseBagging):
             return self
 
         # else, define offset_ wrt contamination parameter
-        self.offset_ = np.percentile(self.score_samples(X), 100.0 * self.contamination)
+        # Use _compute_chunked_score_samples directly to avoid feature names validation
+        # warning when called on training data during fit
+        scores = -self._compute_chunked_score_samples(X)
+        self.offset_ = np.percentile(scores, 100.0 * self.contamination)
 
         return self
 

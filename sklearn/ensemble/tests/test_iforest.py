@@ -316,6 +316,28 @@ def test_iforest_with_uniform_data():
     assert all(iforest.predict(np.ones((100, 10))) == 1)
 
 
+def test_iforest_pandas_dataframe_with_contamination():
+    """Check that IsolationForest does not raise feature names warning with pandas DataFrame.
+
+    Non-regression test for issue where fitting IsolationForest with a pandas DataFrame
+    and non-default contamination parameter raised a warning about feature names.
+    """
+    pytest.importorskip("pandas")
+    import pandas as pd
+
+    X = pd.DataFrame({"a": [-1.1, 0.3, 0.5, 100]})
+    
+    # Should not raise any warning about feature names
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        clf = IsolationForest(random_state=0, contamination=0.05).fit(X)
+    
+    # Verify the model works correctly
+    predictions = clf.predict(X)
+    assert len(predictions) == len(X)
+    assert all(p in [-1, 1] for p in predictions)
+
+
 def test_iforest_with_n_jobs_does_not_segfault():
     """Check that Isolation Forest does not segfault with n_jobs=2
 
