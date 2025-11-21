@@ -272,9 +272,9 @@ def cross_validate(
         scorers = _check_multimetric_scoring(estimator, scoring)
 
     indices = cv.split(X, y, groups)
-    if return_indices:
-        # materialize the indices since we need to store them in the returned dict
-        indices = list(indices)
+    # Always materialize the indices to avoid issues with generators in parallel loops
+    # and to allow reuse of the cv object in multiple calls
+    indices = list(indices)
 
     # We clone the estimator to make sure that all the folds are
     # independent, and that it is pickle-able.
