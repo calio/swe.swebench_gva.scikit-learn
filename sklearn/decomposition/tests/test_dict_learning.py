@@ -451,3 +451,45 @@ def test_sparse_coder_parallel_mmap():
 
     sc = SparseCoder(init_dict, transform_algorithm='omp', n_jobs=2)
     sc.fit_transform(data)
+
+
+def test_sparse_coder_transform_max_iter():
+    # Test that transform_max_iter parameter is passed to sparse_encode
+    n_components = 12
+    rng = np.random.RandomState(0)
+    V = rng.randn(n_components, n_features)  # random init
+    V /= np.sum(V ** 2, axis=1)[:, np.newaxis]
+    
+    # Test with lasso_cd algorithm
+    sc = SparseCoder(dictionary=V, transform_algorithm='lasso_cd',
+                     transform_alpha=0.001, transform_max_iter=10)
+    code = sc.transform(X)
+    assert code.shape == (n_samples, n_components)
+    
+    # Test that different max_iter values work
+    sc2 = SparseCoder(dictionary=V, transform_algorithm='lasso_cd',
+                      transform_alpha=0.001, transform_max_iter=100)
+    code2 = sc2.transform(X)
+    assert code2.shape == (n_samples, n_components)
+
+
+def test_dict_learning_transform_max_iter():
+    # Test that transform_max_iter parameter is passed through DictionaryLearning
+    n_components = 5
+    dico = DictionaryLearning(n_components, transform_algorithm='lasso_cd',
+                              transform_alpha=0.001, transform_max_iter=10,
+                              random_state=0)
+    dico.fit(X)
+    code = dico.transform(X)
+    assert code.shape == (n_samples, n_components)
+
+
+def test_minibatch_dict_learning_transform_max_iter():
+    # Test that transform_max_iter parameter is passed through MiniBatchDictionaryLearning
+    n_components = 5
+    dico = MiniBatchDictionaryLearning(n_components, transform_algorithm='lasso_cd',
+                                       transform_alpha=0.001, transform_max_iter=10,
+                                       random_state=0)
+    dico.fit(X)
+    code = dico.transform(X)
+    assert code.shape == (n_samples, n_components)
