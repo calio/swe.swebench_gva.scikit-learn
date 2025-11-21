@@ -418,13 +418,15 @@ def test_roc_curve_drop_intermediate():
     y_true = [0, 0, 0, 0, 1, 1]
     y_score = [0.0, 0.2, 0.5, 0.6, 0.7, 1.0]
     tpr, fpr, thresholds = roc_curve(y_true, y_score, drop_intermediate=True)
-    assert_array_almost_equal(thresholds, [2.0, 1.0, 0.7, 0.0])
+    # For probability estimates (max <= 1), the first threshold is clipped to 1
+    assert_array_almost_equal(thresholds, [1.0, 1.0, 0.7, 0.0])
 
     # Test dropping thresholds with repeating scores
     y_true = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]
     y_score = [0.0, 0.1, 0.6, 0.6, 0.7, 0.8, 0.9, 0.6, 0.7, 0.8, 0.9, 0.9, 1.0]
     tpr, fpr, thresholds = roc_curve(y_true, y_score, drop_intermediate=True)
-    assert_array_almost_equal(thresholds, [2.0, 1.0, 0.9, 0.7, 0.6, 0.0])
+    # For probability estimates (max <= 1), the first threshold is clipped to 1
+    assert_array_almost_equal(thresholds, [1.0, 1.0, 0.9, 0.7, 0.6, 0.0])
 
 
 def test_roc_curve_fpr_tpr_increasing():
@@ -437,6 +439,19 @@ def test_roc_curve_fpr_tpr_increasing():
     fpr, tpr, _ = roc_curve(y_true, y_score, sample_weight=sample_weight)
     assert (np.diff(fpr) < 0).sum() == 0
     assert (np.diff(tpr) < 0).sum() == 0
+
+
+def test_roc_curve_with_probability_estimates():
+    # Test that thresholds do not exceed 1 when probability estimates are provided
+    # Regression test for issue where thresholds could exceed 1 for probability scores
+    rng = np.random.RandomState(42)
+    y_true = rng.randint(0, 2, size=10)
+    y_score = rng.rand(10)  # Probability estimates in [0, 1]
+    _, _, thresholds = roc_curve(y_true, y_score)
+    # All thresholds should be in [0, 1] for probability estimates
+    assert np.all((thresholds >= 0) & (thresholds <= 1))
+    # The first threshold should be exactly 1 (clipped from max + 1)
+    assert thresholds[0] == 1.0
 
 
 def test_auc():

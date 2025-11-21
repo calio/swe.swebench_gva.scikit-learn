@@ -1019,7 +1019,7 @@ def roc_curve(
     thresholds : ndarray of shape = (n_thresholds,)
         Decreasing thresholds on the decision function used to compute
         fpr and tpr. `thresholds[0]` represents no instances being predicted
-        and is arbitrarily set to `max(y_score) + 1`.
+        and is arbitrarily set to `max(y_score) + 1` or `1` if `max(y_score) <= 1`.
 
     See Also
     --------
@@ -1083,7 +1083,12 @@ def roc_curve(
     # to make sure that the curve starts at (0, 0)
     tps = np.r_[0, tps]
     fps = np.r_[0, fps]
-    thresholds = np.r_[thresholds[0] + 1, thresholds]
+    # For probability estimates (max score <= 1), clip the synthetic threshold to 1
+    # to avoid thresholds exceeding 1
+    synthetic_threshold = thresholds[0] + 1
+    if thresholds[0] <= 1:
+        synthetic_threshold = min(synthetic_threshold, 1)
+    thresholds = np.r_[synthetic_threshold, thresholds]
 
     if fps[-1] <= 0:
         warnings.warn(
