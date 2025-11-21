@@ -1,0 +1,53 @@
+diff --git a/sklearn/model_selection/_validation.py b/sklearn/model_selection/_validation.py
+index 95669a212c8..2d08af1a994 100644
+--- a/sklearn/model_selection/_validation.py
++++ b/sklearn/model_selection/_validation.py
+@@ -855,8 +855,15 @@ def _fit_and_predict(estimator, X, y, train, test, verbose, fit_params,
+     predictions = func(X_test)
+     if method in ['decision_function', 'predict_proba', 'predict_log_proba']:
+         if isinstance(predictions, list):
++            # For multi-output estimators, get classes_ from individual estimators
++            if hasattr(estimator, 'estimators_'):
++                classes_list = [estimator.estimators_[i_label].classes_
++                                for i_label in range(len(predictions))]
++            else:
++                classes_list = [estimator.classes_[i_label]
++                                for i_label in range(len(predictions))]
+             predictions = [_enforce_prediction_order(
+-                estimator.classes_[i_label], predictions[i_label],
++                classes_list[i_label], predictions[i_label],
+                 n_classes=len(set(y[:, i_label])), method=method)
+                 for i_label in range(len(predictions))]
+         else:
+diff --git a/sklearn/model_selection/tests/test_validation.py b/sklearn/model_selection/tests/test_validation.py
+index 6fa2e4fee5e..18e93657f64 100644
+--- a/sklearn/model_selection/tests/test_validation.py
++++ b/sklearn/model_selection/tests/test_validation.py
+@@ -889,6 +889,27 @@ def test_cross_val_predict_predict_log_proba_shape():
+     assert preds.shape == (150, 3)
+ 
+ 
++def test_cross_val_predict_multioutput_predict_proba():
++    from sklearn.multioutput import MultiOutputClassifier
++    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
++    
++    X, y = make_multilabel_classification(n_samples=50, n_features=10,
++                                          n_classes=3, n_labels=2, random_state=42)
++    
++    mo_clf = MultiOutputClassifier(LinearDiscriminantAnalysis())
++    
++    # Test with method='predict'
++    preds = cross_val_predict(mo_clf, X, y, cv=5)
++    assert preds.shape == (50, 3)
++    
++    # Test with method='predict_proba'
++    preds_proba = cross_val_predict(mo_clf, X, y, cv=5, method='predict_proba')
++    assert isinstance(preds_proba, list)
++    assert len(preds_proba) == 3
++    for i, p in enumerate(preds_proba):
++        assert p.shape[0] == 50
++
++
+ def test_cross_val_predict_input_types():
+     iris = load_iris()
+     X, y = iris.data, iris.target

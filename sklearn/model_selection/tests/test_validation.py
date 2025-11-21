@@ -889,6 +889,27 @@ def test_cross_val_predict_predict_log_proba_shape():
     assert preds.shape == (150, 3)
 
 
+def test_cross_val_predict_multioutput_predict_proba():
+    from sklearn.multioutput import MultiOutputClassifier
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    
+    X, y = make_multilabel_classification(n_samples=50, n_features=10,
+                                          n_classes=3, n_labels=2, random_state=42)
+    
+    mo_clf = MultiOutputClassifier(LinearDiscriminantAnalysis())
+    
+    # Test with method='predict'
+    preds = cross_val_predict(mo_clf, X, y, cv=5)
+    assert preds.shape == (50, 3)
+    
+    # Test with method='predict_proba'
+    preds_proba = cross_val_predict(mo_clf, X, y, cv=5, method='predict_proba')
+    assert isinstance(preds_proba, list)
+    assert len(preds_proba) == 3
+    for i, p in enumerate(preds_proba):
+        assert p.shape[0] == 50
+
+
 def test_cross_val_predict_input_types():
     iris = load_iris()
     X, y = iris.data, iris.target
