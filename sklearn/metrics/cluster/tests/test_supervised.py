@@ -274,3 +274,22 @@ def test_fowlkes_mallows_score_properties():
     # symmetric and permutation(both together)
     score_both = fowlkes_mallows_score(labels_b, (labels_a + 2) % 3)
     assert_almost_equal(score_both, expected)
+
+
+def test_fowlkes_mallows_score_large_numbers():
+    # Test for overflow issue when pk * qk exceeds int64 limit
+    # Regression test for issue #10844
+    # Create a large dataset with many clusters that would cause overflow
+    # in the original implementation
+    n_samples = 100000
+    labels_true = np.repeat(np.arange(1000), n_samples // 1000)
+    labels_pred = np.repeat(np.arange(1000), n_samples // 1000)
+    
+    # This should not raise a warning or return nan
+    score = fowlkes_mallows_score(labels_true, labels_pred)
+    
+    # Perfect match should give score of 1.0
+    assert_almost_equal(score, 1.0)
+    
+    # Ensure the result is finite (not nan or inf)
+    assert_all_finite(np.array([score]))

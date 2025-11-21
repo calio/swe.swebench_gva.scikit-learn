@@ -854,8 +854,8 @@ def fowlkes_mallows_score(labels_true, labels_pred, sparse=False):
 
     c = contingency_matrix(labels_true, labels_pred, sparse=True)
     tk = np.dot(c.data, c.data) - n_samples
-    pk = np.sum(np.asarray(c.sum(axis=0)).ravel() ** 2) - n_samples
-    qk = np.sum(np.asarray(c.sum(axis=1)).ravel() ** 2) - n_samples
+    pk = np.sum(np.asarray(c.sum(axis=0)).ravel() ** 2, dtype=np.float64) - n_samples
+    qk = np.sum(np.asarray(c.sum(axis=1)).ravel() ** 2, dtype=np.float64) - n_samples
     return tk / np.sqrt(pk * qk) if tk != 0. else 0.
 
 
