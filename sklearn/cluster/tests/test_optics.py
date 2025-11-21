@@ -299,6 +299,18 @@ def test_min_cluster_size_invalid2():
         clust.fit(X)
 
 
+def test_min_samples_float():
+    # Test that float min_samples between 0 and 1 works correctly
+    # This is a regression test for issue where float min_samples
+    # was not converted to int before passing to NearestNeighbors
+    redX = X[::2]  # reduce for speed
+    clust = OPTICS(min_samples=9).fit(redX)
+    # check behaviour is the same when min_samples is a fraction
+    clust_frac = OPTICS(min_samples=9 / redX.shape[0])
+    clust_frac.fit(redX)
+    assert_array_equal(clust.labels_, clust_frac.labels_)
+
+
 def test_processing_order():
     # Ensure that we consider all unprocessed points,
     # not only direct neighbors. when picking the next point.
