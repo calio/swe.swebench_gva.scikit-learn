@@ -2053,6 +2053,43 @@ def test_column_transform_set_output_after_fitting(remainder):
         assert dtype == expected_dtypes[col]
 
 
+def test_column_transformer_set_output_with_remainder_estimator():
+    """Check that set_output works with remainder as an estimator."""
+    pd = pytest.importorskip("pandas")
+    from sklearn.feature_selection import VarianceThreshold
+
+    df = pd.DataFrame({"a": [True, False, True], "b": [1, 2, 3]})
+    
+    # Test with remainder as an estimator
+    ct = ColumnTransformer(
+        [
+            (
+                "bool_features",
+                VarianceThreshold(),
+                ["a"],
+            ),
+        ],
+        remainder=VarianceThreshold(),
+        verbose_feature_names_out=False,
+    ).set_output(transform="pandas")
+    
+    X_trans = ct.fit_transform(df)
+    
+    # Check that output is a DataFrame
+    assert isinstance(X_trans, pd.DataFrame)
+    
+    # Check that the values are correct (not converted to int by remainder)
+    # The first column should be boolean values, not 0/1
+    assert X_trans["a"].dtype == bool
+    assert X_trans["b"].dtype in [np.int64, np.int32]
+    
+    # Check values
+    expected_a = pd.Series([True, False, True], name="a")
+    expected_b = pd.Series([1, 2, 3], name="b")
+    pd.testing.assert_series_equal(X_trans["a"], expected_a)
+    pd.testing.assert_series_equal(X_trans["b"], expected_b)
+
+
 # PandasOutTransformer that does not define get_feature_names_out and always expects
 # the input to be a DataFrame.
 class PandasOutTransformer(BaseEstimator):

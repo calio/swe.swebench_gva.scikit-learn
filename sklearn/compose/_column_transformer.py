@@ -303,6 +303,11 @@ class ColumnTransformer(TransformerMixin, _BaseComposition):
         for trans in transformers:
             _safe_set_output(trans, transform=transform)
 
+        # Also set output for remainder if it's an estimator
+        remainder = getattr(self, "remainder", None)
+        if remainder not in {None, "drop", "passthrough"}:
+            _safe_set_output(remainder, transform=transform)
+
         return self
 
     def get_params(self, deep=True):
