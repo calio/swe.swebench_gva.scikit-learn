@@ -146,6 +146,31 @@ def test_clone_empty_array():
     assert_array_equal(clf.empty.data, clf2.empty.data)
 
 
+def test_clone_estimator_types():
+    # Test that clone works with estimator types as parameters
+    # Regression test for issue where clone fails when parameters are
+    # estimator types (classes) rather than instances
+    
+    # Test with a single estimator type parameter
+    clf = MyEstimator(l1=MyEstimator)
+    clf2 = clone(clf)
+    assert clf2.l1 is MyEstimator
+    assert clf.l1 is clf2.l1
+    
+    # Test with nested estimator types
+    clf = MyEstimator(empty=K)
+    clf2 = clone(clf)
+    assert clf2.empty is K
+    assert clf.empty is clf2.empty
+    
+    # Test with mixed parameters (instance and type)
+    clf = MyEstimator(l1=MyEstimator, empty=K())
+    clf2 = clone(clf)
+    assert clf2.l1 is MyEstimator
+    assert clf2.empty is not clf.empty
+    assert_equal(clf.empty.get_params(), clf2.empty.get_params())
+
+
 def test_clone_nan():
     # Regression test for cloning estimators with default parameter as np.nan
     clf = MyEstimator(empty=np.nan)
