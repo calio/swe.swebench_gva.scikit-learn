@@ -1,0 +1,59 @@
+diff --git a/sklearn/model_selection/_split.py b/sklearn/model_selection/_split.py
+index c49a3ce6aea..e98c9008e4f 100644
+--- a/sklearn/model_selection/_split.py
++++ b/sklearn/model_selection/_split.py
+@@ -1163,6 +1163,9 @@ class _RepeatedSplits(metaclass=ABCMeta):
+                      **self.cvargs)
+         return cv.get_n_splits(X, y, groups) * self.n_repeats
+ 
++    def __repr__(self):
++        return _build_repr(self)
++
+ 
+ class RepeatedKFold(_RepeatedSplits):
+     """Repeated K-Fold cross validator.
+@@ -1213,6 +1216,7 @@ class RepeatedKFold(_RepeatedSplits):
+     RepeatedStratifiedKFold: Repeats Stratified K-Fold n times.
+     """
+     def __init__(self, n_splits=5, n_repeats=10, random_state=None):
++        self.n_splits = n_splits
+         super().__init__(
+             KFold, n_repeats, random_state, n_splits=n_splits)
+ 
+@@ -1266,6 +1270,7 @@ class RepeatedStratifiedKFold(_RepeatedSplits):
+     RepeatedKFold: Repeats K-Fold n times.
+     """
+     def __init__(self, n_splits=5, n_repeats=10, random_state=None):
++        self.n_splits = n_splits
+         super().__init__(
+             StratifiedKFold, n_repeats, random_state, n_splits=n_splits)
+ 
+diff --git a/sklearn/model_selection/tests/test_split.py b/sklearn/model_selection/tests/test_split.py
+index a38fb435c9d..085d7945f39 100644
+--- a/sklearn/model_selection/tests/test_split.py
++++ b/sklearn/model_selection/tests/test_split.py
+@@ -1059,6 +1059,24 @@ def test_repeated_stratified_kfold_determinstic_split():
+         assert_raises(StopIteration, next, splits)
+ 
+ 
++def test_repeated_kfold_repr():
++    # Test that RepeatedKFold has correct __repr__
++    rkf = RepeatedKFold()
++    assert repr(rkf) == "RepeatedKFold(n_repeats=10, n_splits=5, random_state=None)"
++    
++    rkf_custom = RepeatedKFold(n_splits=3, n_repeats=5, random_state=42)
++    assert repr(rkf_custom) == "RepeatedKFold(n_repeats=5, n_splits=3, random_state=42)"
++
++
++def test_repeated_stratified_kfold_repr():
++    # Test that RepeatedStratifiedKFold has correct __repr__
++    rskf = RepeatedStratifiedKFold()
++    assert repr(rskf) == "RepeatedStratifiedKFold(n_repeats=10, n_splits=5, random_state=None)"
++    
++    rskf_custom = RepeatedStratifiedKFold(n_splits=3, n_repeats=5, random_state=42)
++    assert repr(rskf_custom) == "RepeatedStratifiedKFold(n_repeats=5, n_splits=3, random_state=42)"
++
++
+ def test_train_test_split_errors():
+     pytest.raises(ValueError, train_test_split)
+ 

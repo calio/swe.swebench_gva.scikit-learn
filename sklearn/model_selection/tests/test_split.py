@@ -1059,6 +1059,24 @@ def test_repeated_stratified_kfold_determinstic_split():
         assert_raises(StopIteration, next, splits)
 
 
+def test_repeated_kfold_repr():
+    # Test that RepeatedKFold has correct __repr__
+    rkf = RepeatedKFold()
+    assert repr(rkf) == "RepeatedKFold(n_repeats=10, n_splits=5, random_state=None)"
+    
+    rkf_custom = RepeatedKFold(n_splits=3, n_repeats=5, random_state=42)
+    assert repr(rkf_custom) == "RepeatedKFold(n_repeats=5, n_splits=3, random_state=42)"
+
+
+def test_repeated_stratified_kfold_repr():
+    # Test that RepeatedStratifiedKFold has correct __repr__
+    rskf = RepeatedStratifiedKFold()
+    assert repr(rskf) == "RepeatedStratifiedKFold(n_repeats=10, n_splits=5, random_state=None)"
+    
+    rskf_custom = RepeatedStratifiedKFold(n_splits=3, n_repeats=5, random_state=42)
+    assert repr(rskf_custom) == "RepeatedStratifiedKFold(n_repeats=5, n_splits=3, random_state=42)"
+
+
 def test_train_test_split_errors():
     pytest.raises(ValueError, train_test_split)
 
