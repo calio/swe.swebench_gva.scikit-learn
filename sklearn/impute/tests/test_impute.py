@@ -1524,6 +1524,34 @@ def test_iterative_imputer_keep_empty_features(initial_strategy):
     assert_allclose(X_imputed[:, 1], 0)
 
 
+def test_iterative_imputer_fill_value():
+    """Check that fill_value parameter works with initial_strategy='constant'."""
+    X = np.array([[1, np.nan, 2], [3, np.nan, np.nan]])
+
+    # Test with numeric fill_value
+    imputer = IterativeImputer(
+        initial_strategy="constant", fill_value=99, keep_empty_features=True
+    )
+    X_imputed = imputer.fit_transform(X)
+    assert_allclose(X_imputed[:, 1], 99)
+    X_imputed = imputer.transform(X)
+    assert_allclose(X_imputed[:, 1], 99)
+
+    # Test with fill_value=0 (default behavior)
+    imputer = IterativeImputer(
+        initial_strategy="constant", fill_value=0, keep_empty_features=True
+    )
+    X_imputed = imputer.fit_transform(X)
+    assert_allclose(X_imputed[:, 1], 0)
+
+    # Test with fill_value=-1
+    imputer = IterativeImputer(
+        initial_strategy="constant", fill_value=-1, keep_empty_features=True
+    )
+    X_imputed = imputer.fit_transform(X)
+    assert_allclose(X_imputed[:, 1], -1)
+
+
 @pytest.mark.parametrize("keep_empty_features", [True, False])
 def test_knn_imputer_keep_empty_features(keep_empty_features):
     """Check the behaviour of `keep_empty_features` for `KNNImputer`."""
