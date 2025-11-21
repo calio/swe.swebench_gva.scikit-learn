@@ -426,13 +426,18 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
 
         Scores are computed on validation data or on training data.
         """
+        # Decode y_small_train back to original classes for the scorer
+        # The scorer expects y_true to match the type of y_pred (which comes from predict())
+        y_small_train_decoded = self.classes_[y_small_train.astype(int)]
         self.train_score_.append(
-            self.scorer_(self, X_binned_small_train, y_small_train)
+            self.scorer_(self, X_binned_small_train, y_small_train_decoded)
         )
 
         if self._use_validation_data:
+            # Decode y_val back to original classes for the scorer
+            y_val_decoded = self.classes_[y_val.astype(int)]
             self.validation_score_.append(
-                self.scorer_(self, X_binned_val, y_val)
+                self.scorer_(self, X_binned_val, y_val_decoded)
             )
             return self._should_stop(self.validation_score_)
         else:

@@ -415,3 +415,41 @@ def test_infinite_values_missing_values():
 
     assert stump_clf.fit(X, y_isinf).score(X, y_isinf) == 1
     assert stump_clf.fit(X, y_isnan).score(X, y_isnan) == 1
+
+
+def test_early_stopping_with_string_targets():
+    # Test that early stopping works with string targets
+    # This is a regression test for issue where scorer received encoded y_true
+    # (integers) but y_pred from predict() were original classes (strings)
+    X = np.random.RandomState(0).randn(100, 10)
+    y = np.array(['x'] * 50 + ['y'] * 50, dtype=object)
+    
+    # Test with validation data and scorer
+    gbrt = HistGradientBoostingClassifier(
+        n_iter_no_change=10,
+        validation_fraction=0.2,
+        scoring='accuracy',
+        random_state=0
+    )
+    gbrt.fit(X, y)
+    assert gbrt.n_iter_ < gbrt.max_iter
+    
+    # Test with training data only and scorer
+    gbrt = HistGradientBoostingClassifier(
+        n_iter_no_change=10,
+        validation_fraction=None,
+        scoring='accuracy',
+        random_state=0
+    )
+    gbrt.fit(X, y)
+    assert gbrt.n_iter_ < gbrt.max_iter
+    
+    # Test with loss-based early stopping
+    gbrt = HistGradientBoostingClassifier(
+        n_iter_no_change=10,
+        validation_fraction=0.2,
+        scoring='loss',
+        random_state=0
+    )
+    gbrt.fit(X, y)
+    assert gbrt.n_iter_ < gbrt.max_iter

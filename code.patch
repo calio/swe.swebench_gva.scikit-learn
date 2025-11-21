@@ -1,0 +1,71 @@
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+index ad6a5a8ca38..b5c648cbbe1 100644
+--- a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
++++ b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+@@ -426,13 +426,18 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
+ 
+         Scores are computed on validation data or on training data.
+         """
++        # Decode y_small_train back to original classes for the scorer
++        # The scorer expects y_true to match the type of y_pred (which comes from predict())
++        y_small_train_decoded = self.classes_[y_small_train.astype(int)]
+         self.train_score_.append(
+-            self.scorer_(self, X_binned_small_train, y_small_train)
++            self.scorer_(self, X_binned_small_train, y_small_train_decoded)
+         )
+ 
+         if self._use_validation_data:
++            # Decode y_val back to original classes for the scorer
++            y_val_decoded = self.classes_[y_val.astype(int)]
+             self.validation_score_.append(
+-                self.scorer_(self, X_binned_val, y_val)
++                self.scorer_(self, X_binned_val, y_val_decoded)
+             )
+             return self._should_stop(self.validation_score_)
+         else:
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/tests/test_gradient_boosting.py b/sklearn/ensemble/_hist_gradient_boosting/tests/test_gradient_boosting.py
+index 1eebdefd528..6bfc30206ad 100644
+--- a/sklearn/ensemble/_hist_gradient_boosting/tests/test_gradient_boosting.py
++++ b/sklearn/ensemble/_hist_gradient_boosting/tests/test_gradient_boosting.py
+@@ -415,3 +415,41 @@ def test_infinite_values_missing_values():
+ 
+     assert stump_clf.fit(X, y_isinf).score(X, y_isinf) == 1
+     assert stump_clf.fit(X, y_isnan).score(X, y_isnan) == 1
++
++
++def test_early_stopping_with_string_targets():
++    # Test that early stopping works with string targets
++    # This is a regression test for issue where scorer received encoded y_true
++    # (integers) but y_pred from predict() were original classes (strings)
++    X = np.random.RandomState(0).randn(100, 10)
++    y = np.array(['x'] * 50 + ['y'] * 50, dtype=object)
++    
++    # Test with validation data and scorer
++    gbrt = HistGradientBoostingClassifier(
++        n_iter_no_change=10,
++        validation_fraction=0.2,
++        scoring='accuracy',
++        random_state=0
++    )
++    gbrt.fit(X, y)
++    assert gbrt.n_iter_ < gbrt.max_iter
++    
++    # Test with training data only and scorer
++    gbrt = HistGradientBoostingClassifier(
++        n_iter_no_change=10,
++        validation_fraction=None,
++        scoring='accuracy',
++        random_state=0
++    )
++    gbrt.fit(X, y)
++    assert gbrt.n_iter_ < gbrt.max_iter
++    
++    # Test with loss-based early stopping
++    gbrt = HistGradientBoostingClassifier(
++        n_iter_no_change=10,
++        validation_fraction=0.2,
++        scoring='loss',
++        random_state=0
++    )
++    gbrt.fit(X, y)
++    assert gbrt.n_iter_ < gbrt.max_iter
