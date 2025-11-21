@@ -348,6 +348,35 @@ def test_sample_weight():
     assert_raise_message(ValueError, msg, eclf3.fit, X, y, sample_weight)
 
 
+@pytest.mark.filterwarnings('ignore: Default solver will be changed')  # 0.22
+@pytest.mark.filterwarnings('ignore: Default multi_class will')  # 0.22
+@pytest.mark.filterwarnings('ignore:The default value of n_estimators')
+def test_sample_weight_with_none_estimator():
+    """Tests sample_weight parameter with None estimator in VotingClassifier"""
+    clf1 = LogisticRegression(random_state=123)
+    clf2 = RandomForestClassifier(random_state=123)
+    
+    # Test VotingClassifier with None estimator and sample_weight
+    eclf = VotingClassifier(estimators=[('lr', clf1), ('rf', clf2)],
+                            voting='soft')
+    eclf.fit(X, y, sample_weight=np.ones((len(y),)))
+    eclf.set_params(lr=None)
+    # This should not raise an error
+    eclf.fit(X, y, sample_weight=np.ones((len(y),)))
+    assert len(eclf.estimators_) == 1
+    
+    # Test VotingRegressor with None estimator and sample_weight
+    from sklearn.linear_model import LinearRegression
+    reg1 = LinearRegression()
+    reg2 = DummyRegressor(strategy='mean')
+    ereg = VotingRegressor(estimators=[('lr', reg1), ('dr', reg2)])
+    ereg.fit(X_r, y_r, sample_weight=np.ones((len(y_r),)))
+    ereg.set_params(lr=None)
+    # This should not raise an error
+    ereg.fit(X_r, y_r, sample_weight=np.ones((len(y_r),)))
+    assert len(ereg.estimators_) == 1
+
+
 def test_sample_weight_kwargs():
     """Check that VotingClassifier passes sample_weight as kwargs"""
     class MockClassifier(BaseEstimator, ClassifierMixin):
