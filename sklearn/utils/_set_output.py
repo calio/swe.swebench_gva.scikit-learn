@@ -55,9 +55,13 @@ def _wrap_in_pandas_container(
     if isinstance(data_to_wrap, pd.DataFrame):
         if columns is not None:
             data_to_wrap.columns = columns
-        if index is not None:
+        if index is not None and len(index) == len(data_to_wrap):
             data_to_wrap.index = index
         return data_to_wrap
+
+    # Only use the provided index if it matches the length of data_to_wrap
+    if index is not None and len(index) != len(data_to_wrap):
+        index = None
 
     return pd.DataFrame(data_to_wrap, index=index, columns=columns)
 
