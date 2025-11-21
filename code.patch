@@ -1,0 +1,157 @@
+diff --git a/sklearn/utils/_set_output.py b/sklearn/utils/_set_output.py
+index 335773c6af9..15b0c9304a8 100644
+--- a/sklearn/utils/_set_output.py
++++ b/sklearn/utils/_set_output.py
+@@ -12,6 +12,7 @@ def _wrap_in_pandas_container(
+     *,
+     columns,
+     index=None,
++    dtypes=None,
+ ):
+     """Create a Pandas DataFrame.
+ 
+@@ -36,6 +37,10 @@ def _wrap_in_pandas_container(
+     index : array-like, default=None
+         Index for data.
+ 
++    dtypes : dict, default=None
++        Dictionary mapping column names to dtypes. If provided, the output
++        DataFrame will have these dtypes applied to the corresponding columns.
++
+     Returns
+     -------
+     dataframe : DataFrame
+@@ -57,9 +62,32 @@ def _wrap_in_pandas_container(
+             data_to_wrap.columns = columns
+         if index is not None:
+             data_to_wrap.index = index
++        if dtypes is not None:
++            # Apply dtypes to the DataFrame, only for columns that exist
++            # and have a dtype specified
++            for col in data_to_wrap.columns:
++                if col in dtypes:
++                    try:
++                        data_to_wrap[col] = data_to_wrap[col].astype(dtypes[col])
++                    except (ValueError, TypeError):
++                        # If conversion fails, keep the original dtype
++                        pass
+         return data_to_wrap
+ 
+-    return pd.DataFrame(data_to_wrap, index=index, columns=columns)
++    df = pd.DataFrame(data_to_wrap, index=index, columns=columns)
++    
++    if dtypes is not None:
++        # Apply dtypes to the new DataFrame, only for columns that exist
++        # and have a dtype specified
++        for col in df.columns:
++            if col in dtypes:
++                try:
++                    df[col] = df[col].astype(dtypes[col])
++                except (ValueError, TypeError):
++                    # If conversion fails, keep the original dtype
++                    pass
++    
++    return df
+ 
+ 
+ def _get_output_config(method, estimator=None):
+@@ -127,10 +155,16 @@ def _wrap_data_with_container(method, data_to_wrap, original_input, estimator):
+         return data_to_wrap
+ 
+     # dense_config == "pandas"
++    # Extract dtypes from original input if it's a DataFrame
++    dtypes = None
++    if hasattr(original_input, "dtypes"):
++        dtypes = original_input.dtypes.to_dict()
++    
+     return _wrap_in_pandas_container(
+         data_to_wrap=data_to_wrap,
+         index=getattr(original_input, "index", None),
+         columns=estimator.get_feature_names_out,
++        dtypes=dtypes,
+     )
+ 
+ 
+diff --git a/sklearn/utils/tests/test_set_output.py b/sklearn/utils/tests/test_set_output.py
+index ac73ca09439..a56f6adc79f 100644
+--- a/sklearn/utils/tests/test_set_output.py
++++ b/sklearn/utils/tests/test_set_output.py
+@@ -260,3 +260,78 @@ def test_set_output_mro():
+         pass
+ 
+     assert C().transform(None) == "B"
++
++
++def test__wrap_in_pandas_container_preserve_dtypes():
++    """Check that _wrap_in_pandas_container preserves dtypes."""
++    pd = pytest.importorskip("pandas")
++    
++    # Test with numpy array input and dtypes dict
++    X = np.asarray([[1, 2, 3], [4, 5, 6]], dtype=np.float32)
++    columns = np.asarray(["a", "b", "c"], dtype=object)
++    dtypes = {"a": np.float16, "b": np.float32, "c": np.int32}
++    
++    result = _wrap_in_pandas_container(X, columns=columns, dtypes=dtypes)
++    assert result["a"].dtype == np.float16
++    assert result["b"].dtype == np.float32
++    assert result["c"].dtype == np.int32
++
++
++def test__wrap_in_pandas_container_preserve_dtypes_with_dataframe():
++    """Check that _wrap_in_pandas_container preserves dtypes with DataFrame input."""
++    pd = pytest.importorskip("pandas")
++    
++    # Test with DataFrame input and dtypes dict
++    X_df = pd.DataFrame(
++        {"a": [1, 2], "b": [3, 4], "c": [5, 6]},
++        dtype=np.float64
++    )
++    dtypes = {"a": np.float16, "b": np.float32, "c": np.int32}
++    
++    result = _wrap_in_pandas_container(X_df, columns=None, dtypes=dtypes)
++    assert result["a"].dtype == np.float16
++    assert result["b"].dtype == np.float32
++    assert result["c"].dtype == np.int32
++
++
++def test_set_output_preserve_dtypes():
++    """Check that set_output preserves dtypes from input DataFrame."""
++    pd = pytest.importorskip("pandas")
++    
++    # Create a DataFrame with mixed dtypes
++    X = pd.DataFrame({
++        "a": [1.0, 2.0, 3.0],
++        "b": [4.0, 5.0, 6.0],
++        "c": [7.0, 8.0, 9.0]
++    })
++    X = X.astype({"a": np.float16, "b": np.float32, "c": np.int32})
++    
++    est = EstimatorWithSetOutput().fit(X)
++    est.set_output(transform="pandas")
++    
++    X_trans = est.transform(X)
++    
++    # Check that dtypes are preserved
++    assert X_trans["a"].dtype == np.float16
++    assert X_trans["b"].dtype == np.float32
++    assert X_trans["c"].dtype == np.int32
++
++
++def test_set_output_preserve_categorical_dtype():
++    """Check that set_output preserves categorical dtype."""
++    pd = pytest.importorskip("pandas")
++    
++    # Create a DataFrame with categorical column
++    X = pd.DataFrame({
++        "a": [1.0, 2.0, 3.0],
++        "b": pd.Categorical(["x", "y", "z"]),
++        "c": [7.0, 8.0, 9.0]
++    })
++    
++    est = EstimatorWithSetOutput().fit(X)
++    est.set_output(transform="pandas")
++    
++    X_trans = est.transform(X)
++    
++    # Check that categorical dtype is preserved
++    assert isinstance(X_trans["b"].dtype, pd.CategoricalDtype)
