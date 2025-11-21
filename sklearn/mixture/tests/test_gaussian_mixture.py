@@ -598,6 +598,35 @@ def test_gaussian_mixture_fit_predict(seed, max_iter, tol):
         assert_greater(adjusted_rand_score(Y, Y_pred2), .95)
 
 
+@pytest.mark.filterwarnings("ignore:.*did not converge.*")
+@pytest.mark.parametrize('seed, max_iter, tol, n_init', [
+    (0, 2, 1e-7, 5),    # strict non-convergence with n_init > 1
+    (1, 2, 1e-1, 5),    # loose non-convergence with n_init > 1
+    (3, 300, 1e-7, 5),  # strict convergence with n_init > 1
+    (4, 300, 1e-1, 5),  # loose convergence with n_init > 1
+])
+def test_gaussian_mixture_fit_predict_with_n_init(seed, max_iter, tol, n_init):
+    # Test that fit_predict and fit().predict() agree when n_init > 1
+    rng = np.random.RandomState(seed)
+    rand_data = RandomData(rng)
+    for covar_type in COVARIANCE_TYPE:
+        X = rand_data.X[covar_type]
+        Y = rand_data.Y
+        g = GaussianMixture(n_components=rand_data.n_components,
+                            random_state=rng, weights_init=rand_data.weights,
+                            means_init=rand_data.means,
+                            precisions_init=rand_data.precisions[covar_type],
+                            covariance_type=covar_type,
+                            max_iter=max_iter, tol=tol, n_init=n_init)
+
+        # check if fit_predict(X) is equivalent to fit(X).predict(X)
+        f = copy.deepcopy(g)
+        Y_pred1 = f.fit(X).predict(X)
+        Y_pred2 = g.fit_predict(X)
+        assert_array_equal(Y_pred1, Y_pred2)
+        assert_greater(adjusted_rand_score(Y, Y_pred2), .95)
+
+
 def test_gaussian_mixture_fit():
     # recover the ground truth
     rng = np.random.RandomState(0)

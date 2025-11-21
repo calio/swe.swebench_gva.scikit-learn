@@ -451,6 +451,31 @@ def test_bayesian_mixture_fit_predict(seed, max_iter, tol):
         assert_array_equal(Y_pred1, Y_pred2)
 
 
+@pytest.mark.parametrize('seed, max_iter, tol, n_init', [
+    (0, 2, 1e-7, 5),    # strict non-convergence with n_init > 1
+    (1, 2, 1e-1, 5),    # loose non-convergence with n_init > 1
+    (3, 300, 1e-7, 5),  # strict convergence with n_init > 1
+    (4, 300, 1e-1, 5),  # loose convergence with n_init > 1
+])
+def test_bayesian_mixture_fit_predict_with_n_init(seed, max_iter, tol, n_init):
+    # Test that fit_predict and fit().predict() agree when n_init > 1
+    rng = np.random.RandomState(seed)
+    rand_data = RandomData(rng, scale=7)
+    n_components = 2 * rand_data.n_components
+
+    for covar_type in COVARIANCE_TYPE:
+        bgmm1 = BayesianGaussianMixture(n_components=n_components,
+                                        max_iter=max_iter, random_state=rng,
+                                        tol=tol, reg_covar=0, n_init=n_init)
+        bgmm1.covariance_type = covar_type
+        bgmm2 = copy.deepcopy(bgmm1)
+        X = rand_data.X[covar_type]
+
+        Y_pred1 = bgmm1.fit(X).predict(X)
+        Y_pred2 = bgmm2.fit_predict(X)
+        assert_array_equal(Y_pred1, Y_pred2)
+
+
 def test_bayesian_mixture_predict_predict_proba():
     # this is the same test as test_gaussian_mixture_predict_predict_proba()
     rng = np.random.RandomState(0)
