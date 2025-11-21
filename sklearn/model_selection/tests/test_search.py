@@ -1579,3 +1579,28 @@ def test_deprecated_grid_search_iid():
     grid = GridSearchCV(SVC(gamma='scale'), param_grid={'C': [1]}, cv=KFold(2))
     # no warning because no stratification and 54 % 2 == 0
     assert_no_warnings(grid.fit, X, y)
+
+
+def test_refit_time():
+    # Test that refit_time_ is recorded
+    X, y = make_blobs(n_samples=50, random_state=0, centers=2)
+    
+    # Test with refit=True (default)
+    gs = GridSearchCV(SVC(gamma='scale'), param_grid={'C': [0.1, 1]}, cv=2)
+    gs.fit(X, y)
+    assert_true(hasattr(gs, 'refit_time_'))
+    assert_true(gs.refit_time_ >= 0)
+    
+    # Test with refit=False
+    gs_no_refit = GridSearchCV(SVC(gamma='scale'), param_grid={'C': [0.1, 1]}, 
+                               cv=2, refit=False)
+    gs_no_refit.fit(X, y)
+    assert_true(hasattr(gs_no_refit, 'refit_time_'))
+    assert_equal(gs_no_refit.refit_time_, 0.)
+    
+    # Test with RandomizedSearchCV
+    rs = RandomizedSearchCV(SVC(gamma='scale'), param_distributions={'C': [0.1, 1]}, 
+                            cv=2, n_iter=2)
+    rs.fit(X, y)
+    assert_true(hasattr(rs, 'refit_time_'))
+    assert_true(rs.refit_time_ >= 0)

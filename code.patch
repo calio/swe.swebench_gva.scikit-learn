@@ -1,0 +1,75 @@
+diff --git a/sklearn/model_selection/_search.py b/sklearn/model_selection/_search.py
+index 99d6096af73..57ef61172ad 100644
+--- a/sklearn/model_selection/_search.py
++++ b/sklearn/model_selection/_search.py
+@@ -17,6 +17,7 @@ from collections import Mapping, namedtuple, defaultdict, Sequence, Iterable
+ from functools import partial, reduce
+ from itertools import product
+ import operator
++import time
+ import warnings
+ 
+ import numpy as np
+@@ -764,12 +765,17 @@ class BaseSearchCV(six.with_metaclass(ABCMeta, BaseEstimator,
+                 self.best_index_]
+ 
+         if self.refit:
++            # Measure time to refit the best estimator on the full dataset
++            refit_start_time = time.time()
+             self.best_estimator_ = clone(base_estimator).set_params(
+                 **self.best_params_)
+             if y is not None:
+                 self.best_estimator_.fit(X, y, **fit_params)
+             else:
+                 self.best_estimator_.fit(X, **fit_params)
++            self.refit_time_ = time.time() - refit_start_time
++        else:
++            self.refit_time_ = 0.
+ 
+         # Store the only scorer not as a dict for single metric evaluation
+         self.scorer_ = scorers if self.multimetric_ else scorers['score']
+@@ -1076,6 +1082,11 @@ class GridSearchCV(BaseSearchCV):
+     n_splits_ : int
+         The number of cross-validation splits (folds/iterations).
+ 
++    refit_time_ : float
++        Seconds used for refitting the best model on the whole dataset.
++
++        This is present only if ``refit`` is not False.
++
+     Notes
+     ------
+     The parameters selected are those that maximize the score of the left out
+diff --git a/sklearn/model_selection/tests/test_search.py b/sklearn/model_selection/tests/test_search.py
+index f436c7b55cf..e205e72c7b1 100644
+--- a/sklearn/model_selection/tests/test_search.py
++++ b/sklearn/model_selection/tests/test_search.py
+@@ -1579,3 +1579,28 @@ def test_deprecated_grid_search_iid():
+     grid = GridSearchCV(SVC(gamma='scale'), param_grid={'C': [1]}, cv=KFold(2))
+     # no warning because no stratification and 54 % 2 == 0
+     assert_no_warnings(grid.fit, X, y)
++
++
++def test_refit_time():
++    # Test that refit_time_ is recorded
++    X, y = make_blobs(n_samples=50, random_state=0, centers=2)
++    
++    # Test with refit=True (default)
++    gs = GridSearchCV(SVC(gamma='scale'), param_grid={'C': [0.1, 1]}, cv=2)
++    gs.fit(X, y)
++    assert_true(hasattr(gs, 'refit_time_'))
++    assert_true(gs.refit_time_ >= 0)
++    
++    # Test with refit=False
++    gs_no_refit = GridSearchCV(SVC(gamma='scale'), param_grid={'C': [0.1, 1]}, 
++                               cv=2, refit=False)
++    gs_no_refit.fit(X, y)
++    assert_true(hasattr(gs_no_refit, 'refit_time_'))
++    assert_equal(gs_no_refit.refit_time_, 0.)
++    
++    # Test with RandomizedSearchCV
++    rs = RandomizedSearchCV(SVC(gamma='scale'), param_distributions={'C': [0.1, 1]}, 
++                            cv=2, n_iter=2)
++    rs.fit(X, y)
++    assert_true(hasattr(rs, 'refit_time_'))
++    assert_true(rs.refit_time_ >= 0)
