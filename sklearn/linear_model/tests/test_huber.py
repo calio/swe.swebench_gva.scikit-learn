@@ -199,3 +199,29 @@ def test_huber_better_r2_score():
 
     # The huber model should also fit poorly on the outliers.
     assert_greater(ridge_outlier_score, huber_outlier_score)
+
+
+def test_huber_with_boolean_X():
+    # Test that HuberRegressor works with boolean X
+    # Regression test for issue where boolean X caused TypeError
+    X, y, coef = make_regression(n_samples=200, n_features=2, noise=4.0,
+                                  coef=True, random_state=0)
+    X_bool = X > 0
+    X_bool_as_float = np.asarray(X_bool, dtype=float)
+
+    # Fit with float X (baseline)
+    huber_float = HuberRegressor(fit_intercept=True, alpha=0.01, max_iter=100)
+    huber_float.fit(X, y)
+
+    # Fit with boolean X (should work now)
+    huber_bool = HuberRegressor(fit_intercept=True, alpha=0.01, max_iter=100)
+    huber_bool.fit(X_bool, y)
+
+    # Fit with boolean X converted to float (should give same result as boolean X)
+    huber_bool_as_float = HuberRegressor(fit_intercept=True, alpha=0.01,
+                                          max_iter=100)
+    huber_bool_as_float.fit(X_bool_as_float, y)
+
+    # The coefficients should be the same for boolean and boolean-as-float
+    assert_array_almost_equal(huber_bool.coef_, huber_bool_as_float.coef_)
+    assert_almost_equal(huber_bool.intercept_, huber_bool_as_float.intercept_)

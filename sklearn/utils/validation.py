@@ -450,8 +450,8 @@ def check_array(array, accept_sparse=False, accept_large_sparse=True,
         dtypes_orig = np.array(array.dtypes)
 
     if dtype_numeric:
-        if dtype_orig is not None and dtype_orig.kind == "O":
-            # if input is object, convert to float.
+        if dtype_orig is not None and dtype_orig.kind in ("O", "b"):
+            # if input is object or boolean, convert to float.
             dtype = np.float64
         else:
             dtype = None
@@ -532,7 +532,7 @@ def check_array(array, accept_sparse=False, accept_large_sparse=True,
                 FutureWarning)
 
         # make sure we actually converted to numeric:
-        if dtype_numeric and array.dtype.kind == "O":
+        if dtype_numeric and array.dtype.kind in ("O", "b"):
             array = array.astype(np.float64)
         if not allow_nd and array.ndim >= 3:
             raise ValueError("Found array with dim %d. %s expected <= 2."

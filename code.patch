@@ -1,0 +1,58 @@
+diff --git a/sklearn/linear_model/tests/test_huber.py b/sklearn/linear_model/tests/test_huber.py
+index 6a8b26133d5..1096a87226a 100644
+--- a/sklearn/linear_model/tests/test_huber.py
++++ b/sklearn/linear_model/tests/test_huber.py
+@@ -199,3 +199,29 @@ def test_huber_better_r2_score():
+ 
+     # The huber model should also fit poorly on the outliers.
+     assert_greater(ridge_outlier_score, huber_outlier_score)
++
++
++def test_huber_with_boolean_X():
++    # Test that HuberRegressor works with boolean X
++    # Regression test for issue where boolean X caused TypeError
++    X, y, coef = make_regression(n_samples=200, n_features=2, noise=4.0,
++                                  coef=True, random_state=0)
++    X_bool = X > 0
++    X_bool_as_float = np.asarray(X_bool, dtype=float)
++
++    # Fit with float X (baseline)
++    huber_float = HuberRegressor(fit_intercept=True, alpha=0.01, max_iter=100)
++    huber_float.fit(X, y)
++
++    # Fit with boolean X (should work now)
++    huber_bool = HuberRegressor(fit_intercept=True, alpha=0.01, max_iter=100)
++    huber_bool.fit(X_bool, y)
++
++    # Fit with boolean X converted to float (should give same result as boolean X)
++    huber_bool_as_float = HuberRegressor(fit_intercept=True, alpha=0.01,
++                                          max_iter=100)
++    huber_bool_as_float.fit(X_bool_as_float, y)
++
++    # The coefficients should be the same for boolean and boolean-as-float
++    assert_array_almost_equal(huber_bool.coef_, huber_bool_as_float.coef_)
++    assert_almost_equal(huber_bool.intercept_, huber_bool_as_float.intercept_)
+diff --git a/sklearn/utils/validation.py b/sklearn/utils/validation.py
+index 937cc20f862..ad96d65e055 100644
+--- a/sklearn/utils/validation.py
++++ b/sklearn/utils/validation.py
+@@ -450,8 +450,8 @@ def check_array(array, accept_sparse=False, accept_large_sparse=True,
+         dtypes_orig = np.array(array.dtypes)
+ 
+     if dtype_numeric:
+-        if dtype_orig is not None and dtype_orig.kind == "O":
+-            # if input is object, convert to float.
++        if dtype_orig is not None and dtype_orig.kind in ("O", "b"):
++            # if input is object or boolean, convert to float.
+             dtype = np.float64
+         else:
+             dtype = None
+@@ -532,7 +532,7 @@ def check_array(array, accept_sparse=False, accept_large_sparse=True,
+                 FutureWarning)
+ 
+         # make sure we actually converted to numeric:
+-        if dtype_numeric and array.dtype.kind == "O":
++        if dtype_numeric and array.dtype.kind in ("O", "b"):
+             array = array.astype(np.float64)
+         if not allow_nd and array.ndim >= 3:
+             raise ValueError("Found array with dim %d. %s expected <= 2."
