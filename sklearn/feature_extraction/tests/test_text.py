@@ -270,6 +270,39 @@ def test_countvectorizer_custom_vocabulary_pipeline():
     assert_equal(X.shape[1], len(what_we_like))
 
 
+def test_countvectorizer_get_feature_names_with_vocabulary():
+    # Test that get_feature_names works with provided vocabulary
+    # without needing to fit first (issue #10908)
+    vocab = {"pizza": 0, "beer": 1, "burger": 2}
+    vect = CountVectorizer(vocabulary=vocab)
+    
+    # Should not raise NotFittedError
+    feature_names = vect.get_feature_names()
+    assert_equal(set(feature_names), set(vocab.keys()))
+    assert_equal(len(feature_names), len(vocab))
+    
+    # Test with TfidfVectorizer as well (inherits from CountVectorizer)
+    tfidf_vect = TfidfVectorizer(vocabulary=vocab)
+    feature_names = tfidf_vect.get_feature_names()
+    assert_equal(set(feature_names), set(vocab.keys()))
+
+
+def test_countvectorizer_inverse_transform_with_vocabulary():
+    # Test that inverse_transform works with provided vocabulary
+    # without needing to fit first (issue #10908)
+    vocab = {"pizza": 0, "beer": 1, "burger": 2}
+    vect = CountVectorizer(vocabulary=vocab)
+    
+    # Create a simple sparse matrix
+    X = np.array([[1, 0, 1], [0, 1, 0]])
+    
+    # Should not raise NotFittedError
+    result = vect.inverse_transform(X)
+    assert_equal(len(result), 2)
+    assert_equal(set(result[0]), {"pizza", "burger"})
+    assert_equal(set(result[1]), {"beer"})
+
+
 def test_countvectorizer_custom_vocabulary_repeated_indeces():
     vocab = {"pizza": 0, "beer": 0}
     try:
