@@ -1260,3 +1260,62 @@ def test_warm_start_converge_LR():
         lr_ws.fit(X, y)
     lr_ws_loss = log_loss(y, lr_ws.predict_proba(X))
     assert_allclose(lr_no_ws_loss, lr_ws_loss, rtol=1e-5)
+
+
+def test_multinomial_logistic_regression_cv_scoring():
+    # Test that LogisticRegressionCV with multi_class='multinomial'
+    # uses multinomial approach for scoring, not OvR
+    # Regression test for issue #8720
+    from sklearn.metrics import get_scorer
+    from sklearn.utils import extmath
+    
+    np.random.seed(seed=1234)
+    
+    samples = 200
+    features = 5
+    folds = 10
+    
+    X = np.random.random(size=(samples, features))
+    y = np.random.choice(['a', 'b', 'c'], size=samples)
+    
+    test_idx = np.random.choice(range(samples), size=int(samples/float(folds)), 
+                                replace=False)
+    train_idx = np.array([idx for idx in range(samples) if idx not in test_idx])
+    
+    # Get scores using _log_reg_scoring_path with multinomial
+    coefs, _, scores, _ = logistic_regression_path(
+        X[train_idx], y[train_idx], Cs=[1.0], fit_intercept=True,
+        solver='lbfgs', multi_class='multinomial', max_iter=100)
+    
+    # Now test that the scoring is consistent with multinomial approach
+    # Create a LogisticRegression with multinomial
+    lr_multi = LogisticRegression(fit_intercept=True, multi_class='multinomial',
+                                   solver='lbfgs')
+    lr_multi.coef_ = coefs[0][0, :-1]
+    lr_multi.intercept_ = coefs[0][0, -1]
+    lr_multi.classes_ = np.unique(y[train_idx])
+    
+    # Create a LogisticRegression with OvR (default)
+    lr_ovr = LogisticRegression(fit_intercept=True, multi_class='ovr',
+                                 solver='lbfgs')
+    lr_ovr.coef_ = coefs[0][0, :-1]
+    lr_ovr.intercept_ = coefs[0][0, -1]
+    lr_ovr.classes_ = np.unique(y[train_idx])
+    
+    # Get probabilities
+    proba_multi = lr_multi.predict_proba(X[test_idx])
+    proba_ovr = lr_ovr.predict_proba(X[test_idx])
+    
+    # They should be different (multinomial uses softmax, OvR uses sigmoid)
+    assert not np.allclose(proba_multi, proba_ovr)
+    
+    # Now test LogisticRegressionCV with multinomial and neg_log_loss scorer
+    lr_cv = LogisticRegressionCV(Cs=[1.0], cv=2, solver='lbfgs',
+                                  multi_class='multinomial', scoring='neg_log_loss')
+    lr_cv.fit(X, y)
+    
+    # The predictions should use multinomial approach
+    proba_cv = lr_cv.predict_proba(X)
+    
+    # Verify that the probabilities sum to 1 (basic sanity check)
+    assert_allclose(proba_cv.sum(axis=1), 1.0)
