@@ -433,3 +433,24 @@ def test_plot_tree_gini(pyplot):
                                    "samples = 6\nvalue = [3, 3]")
     assert nodes[1].get_text() == "gini = 0.0\nsamples = 3\nvalue = [3, 0]"
     assert nodes[2].get_text() == "gini = 0.0\nsamples = 3\nvalue = [0, 3]"
+
+
+def test_export_text_single_feature():
+    # Test export_text with a single feature (issue #14053)
+    from sklearn.datasets import load_iris
+    
+    X, y = load_iris(return_X_y=True)
+    X = X[:, 0].reshape(-1, 1)
+    
+    clf = DecisionTreeClassifier(random_state=0)
+    clf.fit(X, y)
+    
+    # Should not raise IndexError
+    tree_text = export_text(clf, feature_names=['sepal_length'])
+    assert isinstance(tree_text, str)
+    assert 'sepal_length' in tree_text
+    
+    # Also test without feature_names
+    tree_text = export_text(clf)
+    assert isinstance(tree_text, str)
+    assert 'feature_0' in tree_text
